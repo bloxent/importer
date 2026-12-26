@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3
+
+- The folder .factorio belongs to the extension Factorio and is left alone
+- The folder .files-uploads, where Files keeps uploads that are not finished, is left alone too
+- With no import going on and nothing to tidy away, Importer no longer does anything every minute and hour in the background
+- The look after running imports happens in the queue: a node that does not answer no longer holds up the schedules of the panel
+- The words of its pages come with them instead of from the panel, so a page no longer waits for the panel a second time
+- The dialogs no longer make the whole panel slow to update
+
 ## 1.0.2
 
 - The browser's back button goes one step back in the import, and from an import back to the way in, instead of leaving the page.

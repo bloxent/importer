@@ -1,40 +1,13 @@
-import { http, useExtensionTranslation } from '@pterodactyl/sdk';
-import { useQuery } from '@tanstack/react-query';
-import { apart, fill, short, type Texts } from './texts';
+import { apart, short } from './texts';
+import { useExtensionTranslation } from './spoken';
 
-const NAME = 'ext-importer::ui';
-
-const load = async (language: string): Promise<Texts> => {
-    const { data } = await http.get<Record<string, Record<string, Texts>>>('/locales/locale.json', { params: { locale: language, namespace: NAME } });
-    return data[language]?.[NAME] ?? {};
-};
-
-/**
- * The words of resources/lang/<language>/ui.php. Text for people never stands in the code.
- *
- * With any language but English the panel asks for two languages in one request ("de+en"), and its own route refuses that.
- * Nothing is loaded then and people would read the names of the words. In that case they are asked for one language at a time.
- */
+/** The words of resources/lang/<language>/ui.php, from the build. Text for people never stands in the code. Nothing is said until they are here. */
 export function useWords() {
-    const { t: panel, locale, ready } = useExtensionTranslation('ui');
-    const missing = panel('title') === 'title';
-    const language = short(locale);
-    const { data } = useQuery({
-        queryKey: ['ext', 'importer', 'words', language],
-        queryFn: async () => ({ ...(await load('en')), ...(language === 'en' ? {} : await load(language).catch(() => ({}))) }),
-        // Not before the panel has tried. Until then nothing is said, rather than the names of the words.
-        enabled: missing && ready,
-        // Without any words there is nothing to show: it asks again until they are there.
-        retry: true,
-        retryDelay: 5000,
-        staleTime: Infinity,
-        gcTime: Infinity,
-    });
-    const rtl = language === 'ar';
-    const say: Say = missing ? (key, values) => fill(data, key, values, locale) : panel;
+    const { t: say, locale, ready } = useExtensionTranslation('ui');
+    const rtl = short(locale) === 'ar';
     // Names, folders and sizes keep their own direction inside an Arabic sentence.
-    const t: Say = rtl ? (key, values = {}) => say(key, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === 'string' && value ? apart(value) : value]))) : say;
-    return { locale, t, silent: missing && !data, dir: rtl ? ('rtl' as const) : undefined };
+    const t: Say = rtl ? (key, values = {}) => say(key, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === 'string' && value ? apart(value) : value]))) : (key, values) => say(key, values);
+    return { locale, t, silent: !ready, dir: rtl ? ('rtl' as const) : undefined };
 }
 export type Say = (key: string, values?: Record<string, string | number>) => string;
 

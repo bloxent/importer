@@ -6,7 +6,8 @@
 # ONLY="units plans" tries only these. NODE_BOX=<container>: the program of Node, if it is not byteprint-node-<name of the panel>.
 set -u; cd "$(dirname "$0")/.." || exit 1; export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 panel=${1:?which panel}; box=$panel-panel-1; net=${panel}_default; short=${panel#byteprint-}; node=${NODE_BOX:-byteprint-node-$short}
-d=/tmp/impo-run; image=byteprint-importer-tests-$short:1; hosts="importer-tests-$short-far importer-tests-$short-plain"
+# What a run makes carries its mark in the name, so that it only ever removes its own.
+mark=$(date +%H%M%S)-$$; d=/tmp/impo-run; image=byteprint-importer-tests-$short-$mark:1; hosts="importer-tests-$short-far-$mark importer-tests-$short-plain-$mark"
 wrong=0; skipped=0; mine=; far=
 docker exec "$box" true || { echo "nothing was tried: $box does not answer"; exit 1; }
 
@@ -53,10 +54,11 @@ part() {
 hosts_up() {
     local n i; far=1; word=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
     docker build -q -t "$image" -f tests/far.Dockerfile tests >/dev/null || return 1
-    docker rm -f $hosts >/dev/null 2>&1
+    # Hosts of another run that still answer to the same names would be mistaken for these.
+    [ -z "$(docker ps -q --filter "name=^importer-tests-$short-")" ] || { echo "hosts of another run are still there: $(docker ps --format '{{.Names}}' --filter "name=^importer-tests-$short-")"; return 1; }
     for n in far plain; do
-        docker create --name "importer-tests-$short-$n" --memory 256m --network "$net" --network-alias "importer-$n" --network-alias "$n.oldhost.example" -e WORD="$word" -e MODE=$n "$image" sh /start.sh >/dev/null &&
-            docker cp tests/far.start.sh "importer-tests-$short-$n:/start.sh" >/dev/null 2>&1 && docker start "importer-tests-$short-$n" >/dev/null || return 1
+        docker create --name "importer-tests-$short-$n-$mark" --memory 256m --network "$net" --network-alias "importer-$n" --network-alias "$n.oldhost.example" -e WORD="$word" -e MODE=$n "$image" sh /start.sh >/dev/null &&
+            docker cp tests/far.start.sh "importer-tests-$short-$n-$mark:/start.sh" >/dev/null 2>&1 && docker start "importer-tests-$short-$n-$mark" >/dev/null || return 1
     done
     for n in far plain; do
         for i in $(seq 60); do docker exec "$box" php -r "exit(@fsockopen('importer-$n', 22, \$a, \$b, 2) && @fsockopen('importer-$n', 21, \$a, \$b, 2) ? 0 : 1);" && continue 2; sleep 1; done

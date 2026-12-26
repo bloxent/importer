@@ -2,6 +2,7 @@ import { Button, Checkbox, Dialog } from '@pterodactyl/sdk';
 import { useState } from 'react';
 import type { Unknown } from './api';
 import { useWords } from './words';
+import { mark } from './mark';
 
 /** The first time: compare and confirm. Another key than last time: a warning, and going on takes a deliberate step. */
 export function Confirm({ unknown, host, busy, onYes, onClose }: { unknown: Unknown; host: string; busy: boolean; onYes: (key: string, changed: boolean) => void; onClose: () => void }) {
@@ -10,7 +11,7 @@ export function Confirm({ unknown, host, busy, onYes, onClose }: { unknown: Unkn
     const changed = unknown.before !== null;
     return (
         <Dialog open onClose={onClose} title={t(changed ? 'key_changed' : 'key_new')}>
-            <div className='impo-confirm impo-stack' dir={dir}>
+            <div ref={mark} className='impo-confirm impo-stack' dir={dir}>
                 <p>{t(changed ? 'key_changed_about' : unknown.ssh ? 'key_new_about' : 'cert_new_about', { host })}</p>
                 {changed && (
                     <div>

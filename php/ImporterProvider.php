@@ -27,8 +27,12 @@ final class ImporterProvider extends ExtensionProvider
         }
         $this->registerCommands([UnpackCommand::class]);
         $this->registerSchedule(function (Schedule $schedule): void {
-            $schedule->call(Work::tend(...))->everyMinute()->name('importer:tend')->withoutOverlapping(5);
-            $schedule->call(Work::tidy(...))->hourly()->name('importer:tidy')->withoutOverlapping(5);
+            // It can ask a node: the planner only asks our tables and hands the work to the queue.
+            $schedule->call(static function (): void {
+                Tend::dispatch();
+            })->everyMinute()->when(Work::tends(...))->name('importer:tend')->withoutOverlapping(5);
+            // A minute of its own, so that the work of the hour does not all start at once.
+            $schedule->call(Work::tidy(...))->hourlyAt(crc32($this->id()) % 60)->when(Work::stale(...))->name('importer:tidy')->withoutOverlapping(5);
             // A command starts the whole panel anew, so it is only for an archive that waits. Each archive is taken by one command only,
             // and a lock over all of them would keep the next one waiting after a restart.
             $schedule->command('importer:unpack')->everyMinute()->when(UnpackCommand::waits(...))->runInBackground();

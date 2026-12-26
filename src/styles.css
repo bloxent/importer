@@ -38,7 +38,7 @@
     padding-block: 64px;
 }
 :is(.impo-page, .impo-broken) :is(button, label),
-[data-ui='dialog']:has(.impo-confirm, .impo-again) :is(button, label) {
+[role='dialog'][data-importer] :is(button, label) {
     text-transform: none !important;
     letter-spacing: normal !important;
 }
@@ -813,7 +813,7 @@ button.impo-item-name:hover {
 }
 
 /* The buttons of the panel's dialogs are lower than a finger. */
-[data-ui='dialog']:has(.impo-confirm, .impo-again) button:not([role='checkbox'], .impo-stack *) {
+[role='dialog'][data-importer] button:not([role='checkbox'], .impo-stack *) {
     min-width: 40px;
     min-height: 40px;
 }

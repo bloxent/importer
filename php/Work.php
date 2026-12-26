@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Importer;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
@@ -54,10 +55,14 @@ final class Work implements ShouldQueue
         dispatch($job);
     }
 
-    /** Every minute, inside the scheduler: what the queue lost goes on, and passwords whose time is over are forgotten. */
-    public static function tend(): void
+    /** Every minute, as the job Tend: what the queue lost goes on, and passwords whose time is over are forgotten. */
+    public static function tend(?float $until = null): void
     {
         foreach (Import::query()->where('status', 'running')->where('step', '!=', 'unpack')->where('busy_at', '<', now()->subMinutes(3))->get() as $import) {
+            // Asked before every import: giving one up asks its node.
+            if ($until !== null && microtime(true) > $until) {
+                return;
+            }
             // Every piece can be done twice: it looks first how far things are. But not again and again, if it takes the worker with it each time.
             $on = app(Steps::class)->brokeOff($import);
             Log::warning("Importer: import $import->uuid broke off in \"$import->step\" and ".($on ? 'goes on.' : 'is given up.'));
@@ -71,6 +76,28 @@ final class Work implements ShouldQueue
         foreach (Import::query()->where('forget_at', '<', now())->get() as $import) {
             Steps::forget($import);
             $import->save();
+        }
+    }
+
+    /** One small question before the minute: is an import going on, or is something due to be forgotten? */
+    public static function tends(): bool
+    {
+        try {
+            return Import::query()->where(fn ($query) => $query->where('status', 'running')->where('step', '!=', 'unpack'))->orWhere('forget_at', '<', now())->exists();
+        } catch (QueryException) {
+            return false;
+        }
+    }
+
+    /** The same before the hour: does anything wait to be tidied away? */
+    public static function stale(): bool
+    {
+        try {
+            return Import::query()->where('status', '!=', 'running')
+                ->where(fn ($query) => $query->where(fn ($old) => $old->whereNotNull('old')->where('ended_at', '<', now()->subDay()))->orWhere('ended_at', '<', now()->subDays((int) Rules::get('days'))))
+                ->exists();
+        } catch (QueryException) {
+            return false;
         }
     }
 

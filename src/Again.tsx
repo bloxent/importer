@@ -5,6 +5,7 @@ import { Confirm } from './Confirm';
 import { Goes, Here, isReady, Runs, useRuns, type Wish } from './Here';
 import { Field, Secret } from './ui';
 import { useWords } from './words';
+import { mark } from './mark';
 
 /** Go on with an import that stopped, or bring once more what has changed. Asks for the password only when it is not there any more. */
 export function Again({ one, about, on, onClose, onStarted }: { one: Import; about: About; on: boolean; onClose: () => void; onStarted: (made: Import) => void }) {
@@ -44,7 +45,7 @@ export function Again({ one, about, on, onClose, onStarted }: { one: Import; abo
     if (unknown) return <Confirm unknown={unknown} host={one.label} busy={busy} onYes={(key, changed) => void start(key, changed)} onClose={() => setUnknown(null)} />;
     return (
         <Dialog open onClose={onClose} title={t(on ? (partial ? 'retry' : 'go_on') : one.trial ? 'bring' : 'pull_again')}>
-            <div className='impo-again impo-stack' dir={dir}>
+            <div ref={mark} className='impo-again impo-stack' dir={dir}>
                 <p>{t(on ? (partial ? 'retry_about' : 'go_on_about') : one.trial ? 'bring_about' : 'pull_again_about')}</p>
                 {asks &&
                     (kind === 'archive' ? (

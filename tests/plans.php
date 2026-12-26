@@ -94,4 +94,28 @@ $held = Cache::lock("importer:$server->id", 10);
 $held->get();
 $is('two at once: the second waits, then is told', true, $run() !== '');
 $held->release();
+// Every job of the schedule asks first: with nothing set up none of them runs. All of this is undone with the transaction.
+$schedule = new Illuminate\Console\Scheduling\Schedule();
+app(Pterodactyl\Services\Extensions\ExtensionConsoleRegistry::class)->schedule($schedule);
+$job = fn (string $name) => collect($schedule->events())->first(fn ($event): bool => $event->description === $name);
+$asks = fn (): array => [$job('importer:tend')->filtersPass(app()), $job('importer:tidy')->filtersPass(app())];
+$row = fn (array $more): Import => Import::query()->forceCreate(['uuid' => (string) Str::uuid(), 'server_id' => $server->id, 'user_id' => $server->owner_id, 'user_name' => 'x', 'kind' => 'panel', 'label' => 'x', 'trial' => false, 'source' => $sftp, 'plan' => ['to' => ''], 'state' => [], 'status' => 'partial', 'old' => ['variables' => []], 'ended_at' => now(), ...$more]);
+Import::query()->delete();
+$is('nothing set up, no job runs', [false, false], $asks());
+$going = $row(['status' => 'running', 'step' => 'fetch', 'ended_at' => null, 'busy_at' => now(), 'wake_at' => now()->addHour()]);
+$is('an import goes on, it is looked after', [true, false], $asks());
+$going->delete();
+$row(['ended_at' => now()->subHours(25)]);
+$is('something old, it is tidied', [false, true], $asks());
+$is('not at the full hour with all the others', false, str_starts_with($job('importer:tidy')->expression, '0 '));
+// The look after the imports can ask a node: the planner only hands it to the queue, one at a time.
+app(Illuminate\Bus\UniqueLock::class, ['cache' => app('cache.store')])->release(new Importer\Tend());
+$job('importer:tend')->run(app());
+$job('importer:tend')->run(app());
+$is('handed to the queue, once', 1, Bus::dispatched(Importer\Tend::class)->count());
+$is('one at a time, and it ends before the worker stops it', [true, true], [new Importer\Tend() instanceof Illuminate\Contracts\Queue\ShouldBeUnique, (new Importer\Tend())->timeout < 60]);
+app(Illuminate\Bus\UniqueLock::class, ['cache' => app('cache.store')])->release(new Importer\Tend());
+$lost = $row(['status' => 'running', 'step' => 'fetch', 'ended_at' => null, 'busy_at' => now()->subMinutes(10)]);
+Importer\Work::tend(microtime(true) - 1);
+$is('past its time nothing more is asked', true, $lost->fresh()->busy_at !== null);
 $end();
