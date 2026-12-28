@@ -27,7 +27,7 @@ final class Outside
         $port = $parts['port'] ?? ($parts['scheme'] === 'https' ? 443 : 80);
         $address = self::address($host, $inside);
 
-        return Http::withHeaders(['User-Agent' => 'Byteprint-Importer/1.0'])
+        return Http::withHeaders(['User-Agent' => 'Bloxent-Importer/1.0'])
             ->timeout($seconds)
             ->connectTimeout(5)
             ->withOptions([
