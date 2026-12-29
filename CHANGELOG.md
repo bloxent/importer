@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- The folder of the new extension for Hytale is left alone
+
 ## 1.0.4
 
 - Byteprint is called Bloxent now, and its command `byp` is `blx`. Only the name changes: your settings and your data stay as they are

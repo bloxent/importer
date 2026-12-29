@@ -69,7 +69,7 @@ foreach (['', '[', '{"error":"x"}', '[{"name":"a"}', '[{"size":1}]', '[{"name":3
 }
 
 // Folders of our extensions: the whole list, and none of those installed here is missing in it.
-foreach (['.trash', '.files-uploads', '.backups-plus', '.network', '.rusttools', '.worlds', '.games', '.market', '.versions', '.saves', '.arktools', '.cfxtools', '.zomboidtools', '.appsx', '.dontstarve', '.gmod-panel', '.sevendays', '.valheim', '.cs2'] as $folder) {
+foreach (['.trash', '.files-uploads', '.backups-plus', '.network', '.rusttools', '.worlds', '.games', '.market', '.versions', '.saves', '.arktools', '.cfxtools', '.zomboidtools', '.appsx', '.dontstarve', '.gmod-panel', '.sevendays', '.valheim', '.hytale-bloxent', '.cs2'] as $folder) {
     $is("closed $folder", [true, true], [Closed::isOurs($folder), Closed::isOurs(strtoupper($folder))]);
 }
 $is('not closed', [false, false, false], array_map(Closed::isOurs(...), ['appsx', '.appsx2', 'world']));
